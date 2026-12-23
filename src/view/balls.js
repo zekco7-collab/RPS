@@ -51,7 +51,7 @@ export class BallView {
     this.mat.customProgramCacheKey = () => 'ball';
     this.mesh = new THREE.Mesh(r.geo, this.mat); this.mesh.castShadow = true; this.mesh.receiveShadow = true; this.mesh.scale.setScalar(this.r); this.mesh.quaternion.copy(rest); this.g.add(this.mesh);
     this.ring = new THREE.Mesh(r.plane, new THREE.MeshBasicMaterial({map: r.ring, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false})); this.ring.renderOrder = 3; this.g.add(this.ring);
-    this.pos = {x: b.x, y: b.y}; this.set(b); this.place(b.x, b.y);
+    this.pos = {x: b.x, y: b.y}; this.lx = b.x; this.ly = b.y; this.calm = 1; this.set(b); this.place(b.x, b.y);
   }
   set(b) {
     const r = res();
@@ -69,14 +69,16 @@ export class BallView {
   /** 이동한 만큼 굴린다 */
   roll(x, y) {
     const dx = (x - this.pos.x) * S, dy = (y - this.pos.y) * S, d = Math.hypot(dx, dy);
-    if (d > 1e-5 && d < .6) { tmpV.set(dy / d, 0, -dx / d); tmpQ.setFromAxisAngle(tmpV, d / this.r); this.mesh.quaternion.premultiply(tmpQ); this.rolling = 1; }
+    if (d > 1e-5 && d < .6) { tmpV.set(dy / d, 0, -dx / d); tmpQ.setFromAxisAngle(tmpV, d / this.r); this.mesh.quaternion.premultiply(tmpQ); }
     this.place(x, y); return d;
   }
   update(dt, t, selected) {
-    this.rolling = Math.max(0, (this.rolling || 0) - dt * 5);
-    if (this.rolling <= 0) {                     // 멈추면 손 모양이 카메라를 보도록 돌아온다
+    // 느려질수록 손 그림이 서서히 카메라를 향해 선다. 멈춘 뒤에 홱 돌지 않는다
+    const sp = Math.hypot(this.pos.x - this.lx, this.pos.y - this.ly) / Math.max(dt, .001); this.lx = this.pos.x; this.ly = this.pos.y;
+    this.calm += (Math.max(0, 1 - sp / 70) - this.calm) * Math.min(1, dt * 5);
+    if (this.calm > .02) {
       const q = this.mesh.quaternion, a = tmpQ.copy(this.rest); if (Math.abs(q.dot(a)) < .72) { tmpQ.multiply(FLIP); if (Math.abs(q.dot(tmpQ)) < Math.abs(q.dot(this.rest))) tmpQ.copy(this.rest); }
-      q.slerp(tmpQ, Math.min(1, dt * 6));
+      q.slerp(tmpQ, Math.min(1, dt * 6 * this.calm * this.calm));
     }
     const k = selected ? 1.18 + .08 * Math.sin(t * 6) : 1; this.selK = (this.selK || 1) + (k - (this.selK || 1)) * Math.min(1, dt * 12);
     const rs = this.r * 3.5 * this.selK * (this.ringOn ? 1 : .001); this.ring.scale.set(rs, 1, rs); this.ring.rotation.y = t * (selected ? 1.6 : .5); this.ring.material.opacity = this.ringOn * (selected ? 1 : .72);

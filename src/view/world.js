@@ -6,6 +6,7 @@ import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+import {pace, advance} from '../core/pace.js';
 import {TableMesh, S} from './tablemesh.js';
 import {BallView, OWNER_COLOR} from './balls.js';
 import {Fx} from './fx.js';
@@ -28,7 +29,7 @@ export class World {
     this.r = new THREE.WebGLRenderer({canvas, antialias: !this.high, powerPreference: 'high-performance'});
     this.r.toneMapping = THREE.ACESFilmicToneMapping; this.r.shadowMap.enabled = true; this.r.shadowMap.type = THREE.PCFShadowMap;
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(38, 1, .1, 200); this.stage = new THREE.Group(); this.scene.add(this.stage);
-    this.fx = new Fx(this.scene); this.views = new Map(); this.tweens = []; this.time = 0; this.shake = 0; this.zoom = 0; this.focus = V(0, 0, 0); this.mode = 'menu'; this.blend = 0; this.act = -1; this.safe = {l: 0, r: 0, t: 0, b: 0}; this.rest = new THREE.Quaternion(); this.speed = 1; this.shakeOn = true; this.dprK = 1; this.slowFrames = 0;
+    this.fx = new Fx(this.scene); this.views = new Map(); this.tweens = []; this.time = 0; this.shake = 0; this.zoom = 0; this.focus = V(0, 0, 0); this.mode = 'menu'; this.blend = 0; this.act = -1; this.safe = {l: 0, r: 0, t: 0, b: 0}; this.rest = new THREE.Quaternion(); this.speed = 1; this.flow = 1; this.shakeOn = true; this.dprK = 1; this.slowFrames = 0;
     this.lights();
     if (this.high) {
       const rt = new THREE.WebGLRenderTarget(4, 4, {type: THREE.HalfFloatType, samples: 4}); this.comp = new EffectComposer(this.r, rt);
@@ -153,17 +154,15 @@ export class World {
 
   /** 기록된 샷을 재생한다. hooks.event(e, step) */
   play(sim, hooks, shooterId) {
-    const F = sim.frames, ev = sim.events, ids = sim.balls.map(b => b.id), key = [];
-    const caps = ev.filter(e => (e.type === 'capture' && e.chain >= 3) || e.type === 'king'), last = caps[caps.length - 1]; for (const e of caps) if (e === last || e.chain === 3 || e.type === 'king' || e.chain % 4 === 0) key.push(e);
-    const live = ev.filter(e => e.type !== 'cushion' || e.v > .8), end = live.length ? live[live.length - 1].at : 0;
-    return new Promise(ok => { this.pb = {F, ev, ids, key, i: 0, s: 0, rate: 280, end, hooks, ok, shooterId, fast: 1}; });
+    const {rate, marks} = pace(sim);
+    return new Promise(ok => { this.pb = {F: sim.frames, ev: sim.events, ids: sim.balls.map(b => b.id), rate, marks, i: 0, s: 0, hooks, ok, shooterId, fast: 1, fastNow: 1}; });
   }
   updatePlay(dt) {
-    const p = this.pb; if (!p) return; const n = p.F.length - 1; let slow = null;
-    for (const e of p.key) if (p.s > e.at - 26 && p.s < e.at + 9) slow = e;
-    const next = p.i < p.ev.length ? p.ev[p.i].at - p.s : 1e9; let want = 290; if (slow) want = 62; else if (p.s > p.end + 40) want = 1250; else if (next > 220) want = 640;
-    want *= p.fast * this.speed; p.rate += (want - p.rate) * Math.min(1, dt * (slow ? 22 : 5)); this.zoom = slow ? 1 : 0; if (slow) this.focus.set(slow.x * S, 0, slow.y * S);
-    p.s = Math.min(n, p.s + p.rate * dt); const a = Math.floor(p.s), f = p.s - a, A = p.F[a], B = p.F[Math.min(n, a + 1)];
+    const p = this.pb; this.flow = 1; if (!p) return; const n = p.F.length - 1;
+    p.fastNow += (p.fast - p.fastNow) * Math.min(1, dt * 8); p.s = advance(p.rate, p.s, dt * p.fastNow * this.speed);
+    let m = null; for (const q of p.marks) if (p.s > q.at - q.before - 22 && p.s < q.at + q.after + 8 && (!m || q.at <= p.s)) m = q;       // 지금 느리게 보여 주는 충돌
+    this.zoom = m && p.fast === 1 ? m.k : 0; if (m) this.focus.set(m.x * S, 0, m.y * S); this.flow = Math.max(.3, Math.min(1, p.rate[Math.min(n - 1, Math.floor(p.s))] / 200));
+    const a = Math.min(n, Math.floor(p.s)), f = p.s - a, A = p.F[a], B = p.F[Math.min(n, a + 1)];
     while (p.i < p.ev.length && p.ev[p.i].at <= p.s) { const e = p.ev[p.i++]; if (e.type === 'spawn') { const v = new BallView(e.ball, this.rest); this.views.set(e.ball.id, v); this.scene.add(v.g); } p.hooks.event(e); }
     let fastest = 0;
     for (let k = 0; k < p.ids.length; k++) {
@@ -188,7 +187,7 @@ export class World {
     this.tweens = this.tweens.filter(w => { w.t += dt; if (w.t < 0) return true; const k = Math.min(1, w.t / w.dur); w.fn(k); if (k >= 1) { w.ok(); return false; } return true; });
     this.updatePlay(dt); if (this.table) this.table.update(dt);
     for (const v of this.views.values()) v.update(dt, t, v.id === this.selected);
-    if (this.dk) this.dk.update(dt); this.fx.update(dt);
+    if (this.dk) this.dk.update(dt); this.fx.update(dt * this.flow);
     this.lanterns.forEach((l, i) => { l.rotation.z = Math.sin(t * 1.1 + i * 1.7) * .07; l.rotation.x = Math.sin(t * .8 + i) * .05; });
     this.lamps.forEach((l, i) => l.material.opacity = .72 + Math.sin(t * 9 + i * 3) * .06 + Math.sin(t * 23 + i) * .04);
     for (const w of this.wisps) { const u = w.userData, a = u.a + t * u.v; w.position.set(Math.cos(a) * u.r * 1.25, u.h + Math.sin(t * .9 + u.a) * .3, Math.sin(a) * u.r - 1.5); w.scale.setScalar(.42 + Math.sin(t * 3 + u.a) * .06); w.material.opacity = .5 + .3 * Math.sin(t * 1.6 + u.a * 3); }

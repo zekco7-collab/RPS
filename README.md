@@ -37,7 +37,7 @@ npm run balance         # 원정 난이도 측정
 | `game/` | 묶은 결과물. 직접 고치지 않습니다 |
 | `legacy/` | 새로 만들기 전의 게임. `legacy/index.html`로 지금도 할 수 있습니다 |
 
-- 한 수는 `Sim`이 끝까지 미리 계산해 궤적과 사건을 남기고, 화면은 그 기록을 재생합니다. 느린 화면과 빨리 감기가 결과를 바꾸지 않습니다.
+- 한 수는 `Sim`이 끝까지 미리 계산해 궤적과 사건을 남기고, 화면은 그 기록을 재생합니다. 느린 화면과 빨리 감기가 결과를 바꾸지 않습니다. 재생 속도 곡선은 `src/core/pace.js`가 한 수마다 미리 정합니다.
 - 도깨비, 신물, 판마다의 기세는 `src/core/data.js`에 있습니다. 숫자를 바꾸면 `npm run balance`로 도달률을 확인하세요.
 - 문제는 `src/core/studies.js`에 있습니다. 배치를 바꾸면 `sol`을 다시 구해야 하고, 검사가 ±0.4° 흔들어도 풀리는지 확인합니다. 별 기록 키(`rps_studies_v4`)는 예전 판과 같습니다.
 - 화면 문구에 새 글자가 들어가면 `python tools/make_fonts.py`로 글꼴을 다시 만듭니다 (`pip install fonttools brotli`).

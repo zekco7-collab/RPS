@@ -8,9 +8,10 @@ import {MAPS, edgeRoom} from '../../src/core/table.js';
 import {ball, ME, FOE, NEUTRAL, MAX_POW, Sim} from '../../src/core/sim.js';
 import {candidates} from '../../src/core/ai.js';
 import {Rng} from '../../src/core/rng.js';
+import {pace, advance} from '../../src/core/pace.js';
 import {readState} from '../../src/core/state.js';
 
-const PARTS = ['unit', 'foe0', 'foe1', 'foe2', 'duel0', 'duel1', 'duel2'], part = process.argv[2];
+const PARTS = ['unit', 'foe0', 'foe1', 'foe2', 'duel0', 'duel1', 'duel2', 'pace'], part = process.argv[2];
 if (!part) {
   const out = await Promise.all(PARTS.map(p => new Promise(ok => { let t = ''; const c = spawn(process.execPath, [process.argv[1], p]); c.stdout.on('data', d => { t += d; }); c.stderr.on('data', d => { t += d; }); c.on('close', code => ok({p, t, code})); })));
   for (const o of out) console.log(`[${o.p}] ${o.code ? '실패' : '통과'}\n${o.t.trimEnd()}`); process.exit(out.some(o => o.code) ? 1 : 0);
@@ -62,3 +63,9 @@ test('온라인: 받은 상태를 적용하면 양쪽이 같다, 망가진 상�
   const good = A.state(); for (const bad of [null, {}, {...good, balls: 'x'}, {...good, turn: 5}, {...good, hp: [1]}, {...good, balls: [{id: 1, x: NaN, y: 0, attr: 0, owner: 0}]}, {...good, balls: [{id: 1, x: 0, y: 0, attr: '<b>', owner: 0}]}]) assert.equal(readState(bad), null);
 });
 test('물리: 같은 입력은 같은 결과', () => { const t = new Duel({map: 'fort', mode: 'normal', seed: 9}), run = () => new Sim(t.table, t.balls, {}).shoot(t.balls[0].id, MAX_POW, 1).run().balls.map(b => [b.x, b.y]); assert.deepEqual(run(), run()); });
+const sample = (n, f) => { const R = new Rng(4), en = ['kkoma', 'tal', 'munjigi', 'bulkkun', 'byeondeok']; for (let i = 0; i < n; i++) { const B = mk(i % 2 ? ['buk', 'bangmangi'] : [], en[i % 5], i % 6), c = candidates(B.balls, ME, () => R.next(), B.maxPow)[0]; f(B.fire(c.id, Math.cos(c.ang) * 5, Math.sin(c.ang) * 5).sim); } };
+/** 공 k가 스텝 s에서 화면에 보이는 속도(px/초). 쿠션 스텝은 짧게 나오므로 앞뒤 3스텝 중 큰 값 */
+const seen = (sim, P, k, s) => { let v = 0; for (let q = Math.max(0, s - 3); q <= Math.min(P.rate.length - 1, s + 3); q++) { const a = sim.frames[q], b = sim.frames[q + 1]; if (k * 2 < a.length) { const d = Math.hypot(b[k * 2] - a[k * 2], b[k * 2 + 1] - a[k * 2 + 1]); if (d < 40) v = Math.max(v, d); } } return v * P.rate[s]; };
+test('재생: 공을 따거나 빼앗기는 충돌은 모두 느린 화면이 된다', () => { let n = 0; sample(40, sim => { const P = pace(sim), idx = id => sim.balls.findIndex(b => b.id === id); for (const m of P.marks) { const e = sim.events.find(e => e.at === m.at && ['capture', 'lost', 'king'].includes(e.type)); assert.ok(P.rate[Math.min(P.rate.length - 1, m.at)] <= m.slow * 1.01); for (const id of [e.id, e.by]) if (idx(id) >= 0) assert.ok(seen(sim, P, idx(id), m.at) < 480, '충돌이 너무 빠름'); n++; } }); assert.ok(n > 25); }, 'pace');
+test('재생: 마지막 충돌 뒤에는 어떤 공도 다시 빨라지지 않는다', () => sample(60, sim => { const P = pace(sim), n = P.rate.length, from = Math.ceil(Math.max(0, ...sim.events.filter(e => !['cushion', 'chips'].includes(e.type)).map(e => e.at + 30), ...P.marks.map(m => m.at + m.after + 78))); for (let k = 0; k < sim.balls.length; k++) { let low = 1e9; for (let s = from; s < n; s += 4) { const u = seen(sim, P, k, s); assert.ok(u < low + 6, `스텝 ${s}/${n}: ${low.toFixed(0)} → ${u.toFixed(0)}`); if (u) low = Math.min(low, u); } } }), 'pace');
+test('재생: 프레임이 들쭉날쭉해도 같은 시각에 같은 장면이다', () => sample(10, sim => { const P = pace(sim), R = new Rng(8); let a = 0, b = 0, t = 0; for (let i = 0; i < 120; i++) a = advance(P.rate, a, 1 / 60); while (t < 2) { const d = Math.min(2 - t, R.range(.002, .05)); b = advance(P.rate, b, d); t += d; } assert.ok(Math.abs(a - b) < .01, `${a} ${b}`); }), 'pace');

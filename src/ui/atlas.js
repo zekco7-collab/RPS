@@ -1,0 +1,3 @@
+// tools/pack_images.py 가 만든 그림판 번호
+export const ICONS = {"bangmangi": 0, "bangul": 1, "bojagi": 2, "buchae": 3, "buk": 4, "bulssi": 5, "bunsin": 6, "deungbul": 7, "deungjan": 8, "dungap": 9, "gamtu": 10, "garakji": 11, "gat": 12, "gawi": 13, "geoin": 14, "geoul": 15, "geumchil": 16, "hopae": 17, "horibyeong": 18, "hwaro": 19, "jipsin": 20, "jumeoni": 21, "kkwaenggwari": 22, "maetdol": 23, "ppul": 24, "saegong": 25, "siltarae": 26, "soetmul": 27, "yeopjeon": 28, "yeouiju": 29, "yut": 30};
+export const FACES = {"angae": 0, "bulkkun": 1, "byeondeok": 2, "eoreum": 3, "gudusoe": 4, "jangseung": 5, "kim": 6, "kkeopjil": 7, "kkoma": 8, "munjigi": 9, "ssang": 10, "tal": 11, "tujeon": 12, "wang": 13};

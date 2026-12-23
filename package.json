@@ -1,11 +1,23 @@
 {
   "name": "rps-billiards",
   "private": true,
+  "type": "module",
   "scripts": {
-    "build:studio": "python tools/build-studio.py",
-    "test": "node tools/check-studio.cjs"
+    "build": "node tools/build.mjs",
+    "test": "npm run test:rules && npm run test:browser",
+    "test:rules": "node tools/test/puzzles.mjs && node tools/test/rules.mjs",
+    "test:browser": "node tools/test/browser.mjs",
+    "test:online": "node tools/test/browser.mjs net",
+    "balance": "node tools/test/balance.mjs"
   },
   "devDependencies": {
-    "playwright": "1.63.0"
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "esbuild": "^0.28.2",
+    "meshoptimizer": "^1.3.0",
+    "peerjs": "^1.5.5",
+    "playwright": "1.63.0",
+    "three": "^0.188.0"
   }
 }

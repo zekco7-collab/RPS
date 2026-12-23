@@ -25,3 +25,8 @@ body:not(.solo) #study-status{display:none}
 .hint-panel{max-width:580px}.study-review{margin-top:16px;padding:16px;background:#22372b;border-radius:12px;text-align:left;line-height:1.8;color:#d1dec7}
 @media(max-width:600px){.overlay{padding:12px}.panel{padding:20px 16px;border-radius:18px;max-height:94dvh}#mission-grid{grid-template-columns:1fr}.menu-cards{flex-wrap:wrap}.menu-card{min-width:120px}.position-preview{height:92px}#hud{gap:5px}.mquick-btn{min-height:44px}.mquick-btn .mq-txt{display:inline;font-size:11px}#study-status{font-size:12px;padding:7px 12px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+.hint-panel .ghost-btn{margin:0 6px 12px}
+.mission-btn.done{border-color:#7fae6a}
+body.solo #turn-msg:empty{display:none}
+#study-undo:disabled{opacity:.4;cursor:default}
+@media(max-width:600px){body.solo #hud{flex-wrap:wrap}body.solo #card1{flex:1 1 100%;padding:6px 10px}body.solo #center-hud{flex:1 1 100%}body.solo #mission-quick-bar{justify-content:center}}
